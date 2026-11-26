@@ -3099,6 +3099,7 @@ document.addEventListener('change',async e=>{
   if(e.target.id==='scanfile'&&e.target.files[0]&&AI&&aiAllowed()){const st=$('#aistat');const fl=e.target.files[0],sig=fl.name+fl.size+fl.lastModified;if(seenImg.has(sig)){st.textContent=L('This receipt was already read. Check the fields above.','هالإيصال انقرا قبل. راجع الحقول فوق.');e.target.value='';return}if(!aiBudget('scan')){e.target.value='';return}seenImg.add(sig);st.textContent=t('reading');
     try{const r=await AI.json(`This image is a receipt or a payment screenshot (often from the UAE, but it may be from any country). Reply with only JSON: {"amount": number|null (final total paid, exactly as printed, in the receipt's own currency), "currency": "3-letter ISO code of that amount, e.g. AED, USD, EUR, SAR, GBP, INR"|null, "aed": number|null (if the currency is not AED: your best estimate of that amount in UAE dirhams, else null), "merchant": string|null (short shop name), "description": string (always fill this: 2-5 words saying what was bought, e.g. "Dinner for two", "Phone charger", "Taxi ride"), "category": one of ${JSON.stringify(CATS.map(c=>c[0]))}, "date": "YYYY-MM-DD"|null}`,{images:[e.target.files[0]],modelTier:'quick'});
       const f=$('#expform');if(!f)return;let fxMsg='';
+      if(r&&r.amount!=null&&!(+r.amount>0)){const mo=parseMoney(r.amount);if(mo.amt>0){r.amount=mo.amt;if(!r.currency&&mo.cur)r.currency=mo.cur}}
       if(r&&+r.amount>0){const cur=String(r.currency||'AED').toUpperCase().replace(/[^A-Z]/g,'').slice(0,3)||'AED';
         if(cur!=='AED'){st.textContent=L('Converting to AED…','نحوّل للدرهم…');const fx=await fxToAED(cur,+r.amount,+r.aed);if(!f.isConnected)return;
           if(fx){const orig=cur+' '+NFC.format(+r.amount);r.amount=fx.aed;
@@ -4384,21 +4385,26 @@ async function apiCall(body,signal){
   return r.json();
 }
 const mergeTurns=t=>{const out=[];t.forEach(m=>{const c=typeof m.content==='string'?[{type:'text',text:m.content}]:m.content;const last=out[out.length-1];if(last&&last.role===m.role)last.content=last.content.concat(c);else out.push({role:m.role,content:c.slice()})});if(out[0]&&out[0].role!=='user')out.unshift({role:'user',content:[{type:'text',text:'Hi'}]});return out};
+async function shrinkImage(f){try{const bmp=await createImageBitmap(f);const k=Math.min(1,1568/Math.max(bmp.width,bmp.height));
+  const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);
+  return{type:'image/jpeg',data:c.toDataURL('image/jpeg',0.85).split(',')[1]}}catch(_){return{type:f.type&&/^image\/(jpeg|png|gif|webp)$/.test(f.type)?f.type:'image/jpeg',data:await fileB64(f)}}}
 const fileB64=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(f)});
 function makeKeyAI(){
   const ai=async function(turns,opts){opts=opts||{};let msgs=mergeTurns(turns);const tools=opts.tools||[];
     const defs=tools.map(x=>({name:x.name,description:x.description,input_schema:x.inputSchema}));let text='';
     for(let round=0;round<4;round++){
-      const d=await apiCall({model:AI_MODEL,max_tokens:700,messages:msgs,...(defs.length?{tools:defs}:{})},opts.signal);
+      const d=await apiCall({model:AI_MODEL,max_tokens:4000,output_config:{effort:'low'},messages:msgs,...(defs.length?{tools:defs}:{})},opts.signal);
       const parts=d.content||[];text=parts.filter(p=>p.type==='text').map(p=>p.text).join('\n').trim()||text;
       const uses=parts.filter(p=>p.type==='tool_use');if(!uses.length||d.stop_reason!=='tool_use')break;
       msgs.push({role:'assistant',content:parts});
       const results=await Promise.all(uses.map(async u=>{const tool=tools.find(x=>x.name===u.name);let out;try{out=tool?await tool.execute(u.input||{}):{error:'unknown tool'}}catch(e){out={error:String(e.message||e)}}return{type:'tool_result',tool_use_id:u.id,content:JSON.stringify(out)}}));
       msgs.push({role:'user',content:results});}
     if(opts.onText&&text)opts.onText({text,delta:text});return{text,truncated:false}};
-  ai.json=async function(prompt,opts){opts=opts||{};const content=[];for(const f of (opts.images||[])){content.push({type:'image',source:{type:'base64',media_type:f.type||'image/jpeg',data:await fileB64(f)}})}
+  ai.json=async function(prompt,opts){opts=opts||{};const content=[];for(const f of (opts.images||[])){const im=await shrinkImage(f);content.push({type:'image',source:{type:'base64',media_type:im.type,data:im.data}})}
     content.push({type:'text',text:prompt+'\nReply with JSON only, no other text.'});
-    const d=await apiCall({model:AI_MODEL,max_tokens:400,messages:[{role:'user',content}]},opts.signal);
+    /* Haiku 5.5 thinks by default and max_tokens caps thinking + answer: turn thinking off for short JSON extraction */
+    const d=await apiCall({model:AI_MODEL,max_tokens:2000,thinking:{type:'disabled'},output_config:{effort:'low'},messages:[{role:'user',content}]},opts.signal);
+    if(d.stop_reason==='refusal')throw aiError('invalid_json');
     const t=(d.content||[]).filter(p=>p.type==='text').map(p=>p.text).join('').replace(/^```(?:json)?\s*|\s*```$/g,'').trim();
     try{const m=t.match(/\{[\s\S]*\}/);return JSON.parse(m?m[0]:t)}catch(e){throw aiError('invalid_json')}};
   ai.limits=async()=>({images:true,tools:true});return ai}
