@@ -18,6 +18,7 @@ Or open `https://YOUR-SERVER/barber?key=ADMIN_KEY` on the shop iPad and tap **�
    - `WA_TOKEN`, `WA_PHONE_ID`
    - `VERIFY_TOKEN` (any word), `APP_SECRET` (app secret, optional but recommended)
    - `BARBERS="971501234567:أحمد,971507654321:سالم"`
+   - `SHOP_NAME="صالون انطاليا"` (shown in the welcome message)
    - `ADMIN_KEY` (password for the barber page), `AVG_MIN=20` (minutes per haircut)
 3. In Meta → WhatsApp → Configuration → Webhook: URL `https://YOUR-SERVER/webhook`, verify token = `VERIFY_TOKEN`, subscribe to **messages**.
 4. Send "hi" to the bot number. Done.

@@ -13,6 +13,7 @@ const cfg = {
   verify: env.VERIFY_TOKEN || 'barber',
   appSecret: env.APP_SECRET,      // optional: checks Meta's signature
   adminKey: env.ADMIN_KEY || '',  // password for the barber page
+  shop: env.SHOP_NAME || '',      // e.g. صالون انطاليا
   avgMin: +env.AVG_MIN || 20,     // average haircut minutes
   dataFile: env.DATA_FILE || path.join(__dirname, '..', 'data.json'),
   // "971501234567:أحمد,971507654321:سالم"

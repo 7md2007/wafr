@@ -47,8 +47,8 @@ function waitMin(s, ahead, avg) {
   return Math.ceil((ahead + 1) / n) * avg;
 }
 
-const MENU =
-  'هلا والله 💈\n' +
+const MENU = (shop) =>
+  `هلا والله بك في ${shop || 'المحل'} 💈\n` +
   'اكتب رقم:\n' +
   '1️⃣ حجز دور\n' +
   '2️⃣ كم باقي على دوري؟\n' +
@@ -121,7 +121,7 @@ function customer(s, phone, name, text, cfg) {
     return out;
   }
 
-  return [{ to: phone, text: MENU }];
+  return [{ to: phone, text: MENU(cfg.shop) }];
 }
 
 function status(s, me, cfg) {
