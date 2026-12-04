@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>الحلاقين</title>
+<style>
+  body{margin:0;font-family:system-ui,sans-serif;background:#0C1114;color:#F5F7F6;padding:16px}
+  h1{font-size:20px;margin:0 0 12px}
+  .card{background:#171F23;border:1px solid #30403F;border-radius:16px;padding:16px;margin-bottom:12px}
+  .name{font-size:18px;font-weight:700}
+  .now{color:#A9B6B4;margin:6px 0 12px}
+  button{font:inherit;border:0;border-radius:12px;padding:14px;cursor:pointer}
+  .done{background:#7AD0AE;color:#0C1114;font-weight:700;width:100%;font-size:18px}
+  .row{display:flex;gap:8px;margin-top:8px}
+  .row button{flex:1;background:#20322F;color:#F5F7F6}
+  li{padding:4px 0;color:#A9B6B4}
+</style>
+</head>
+<body>
+<h1>💈 الحلاقين</h1>
+<div id="app">...</div>
+<script>
+const key = new URLSearchParams(location.search).get('key') || '';
+const q = p => `${p}${p.includes('?') ? '&' : '?'}key=${encodeURIComponent(key)}`;
+let S;
+async function load() {
+  const r = await fetch(q('/api/state'));
+  if (!r.ok) { document.getElementById('app').textContent = 'أضف ?key=... للرابط'; return; }
+  S = await r.json(); draw();
+}
+async function cmd(phone, c) {
+  const r = await fetch(q(`/api/barber?phone=${phone}&cmd=${c}`), { method: 'POST' });
+  S = await r.json(); draw();
+}
+function draw() {
+  const who = no => S.queue.find(x => x.no === no);
+  const wait = S.queue.filter(x => x.status === 'waiting');
+  let h = '';
+  for (const [phone, b] of Object.entries(S.barbers)) {
+    const c = b.current != null && who(b.current);
+    h += `<div class="card"><div class="name">${esc(b.name)}</div>
+      <div class="now">${c ? `عنده: رقم ${c.no} - ${esc(c.name || c.phone)}` : 'فاضي'}</div>
+      <button class="done" onclick="cmd('${phone}','done')">✅ خلصت — نادِ التالي</button>
+      <div class="row"><button onclick="cmd('${phone}','skip')">ما جا (تخطي)</button></div></div>`;
+  }
+  h += `<div class="card"><b>بالانتظار (${wait.length})</b><ul>${wait.map(x => `<li>${x.no}. ${esc(x.name || x.phone)}</li>`).join('')}</ul>
+    <div class="row">${S.open
+      ? `<button onclick="cmd('${Object.keys(S.barbers)[0]}','close')">🔒 وقف الحجز</button>`
+      : `<button onclick="cmd('${Object.keys(S.barbers)[0]}','open')">🔓 افتح الحجز</button>`}</div></div>`;
+  document.getElementById('app').innerHTML = h;
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+load(); setInterval(load, 5000);
+</script>
+</body>
+</html>

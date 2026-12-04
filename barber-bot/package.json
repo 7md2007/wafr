@@ -1,0 +1,9 @@
+{
+  "name": "barber-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "WhatsApp bot: book a barber queue, get told when the barber is ready",
+  "main": "src/server.js",
+  "scripts": { "start": "node src/server.js", "test": "node test/queue.test.js" },
+  "engines": { "node": ">=18" }
+}
